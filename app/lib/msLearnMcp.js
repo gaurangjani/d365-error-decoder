@@ -23,7 +23,10 @@ export async function searchMicrosoftDocs(query, { timeoutMs = 8000 } = {}) {
       arguments: { query },
     });
 
-    if (result?.isError) return null;
+    if (result?.isError) {
+      console.warn('[msLearnMcp] microsoft_docs_search returned an error result', result?.content);
+      return null;
+    }
 
     const text = (result?.content || [])
       .filter((chunk) => chunk.type === 'text' && typeof chunk.text === 'string')
@@ -32,7 +35,8 @@ export async function searchMicrosoftDocs(query, { timeoutMs = 8000 } = {}) {
       .trim();
 
     return text || null;
-  } catch {
+  } catch (err) {
+    console.warn('[msLearnMcp] docs search failed:', err?.name, err?.message);
     return null;
   } finally {
     clearTimeout(timer);

@@ -145,6 +145,7 @@ export async function POST(req) {
     const docs = await searchMicrosoftDocs(docQuery);
 
     if (!docs) {
+      console.warn('[decode] no Microsoft Learn docs returned, skipping verification');
       return Response.json({ ...draft, verified: false, sources: [] });
     }
 
@@ -159,9 +160,14 @@ export async function POST(req) {
           microsoftDocsExcerpts: docs.slice(0, 6000),
         }),
       });
-      return Response.json({ ...verified, verified: true });
-    } catch {
+      const sources = Array.isArray(verified.sources) ? verified.sources : [];
+      if (sources.length === 0) {
+        console.warn('[decode] verification pass returned no sources array');
+      }
+      return Response.json({ ...verified, sources, verified: true });
+    } catch (err) {
       // Verification pass failed (bad response, parse error, etc.) — ship the draft.
+      console.warn('[decode] verification pass failed:', err?.message);
       return Response.json({ ...draft, verified: false, sources: [] });
     }
   } catch (err) {
