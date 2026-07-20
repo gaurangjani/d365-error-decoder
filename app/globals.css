@@ -1,0 +1,252 @@
+:root {
+  --bg: #0f1419;
+  --panel: #161b22;
+  --panel-border: #232a35;
+  --text: #e6e8eb;
+  --muted: #8b94a3;
+  --accent: #4da8da;
+  --accent-dim: #2f6f92;
+  --amber: #e8a33d;
+  --danger: #e2635a;
+  --mono: 'JetBrains Mono', 'Courier New', monospace;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+a {
+  color: var(--accent);
+}
+
+button:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+}
+
+.statusbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 28px 0 40px;
+  border-bottom: 1px solid var(--panel-border);
+  margin-bottom: 40px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+
+.brand .accent {
+  color: var(--accent);
+}
+
+.tagline {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.console {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.prompt-line {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cursor {
+  color: var(--accent);
+  animation: blink 1s step-start infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.input {
+  width: 100%;
+  background: #0b0f14;
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 14px;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.input::placeholder {
+  color: #4a525f;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.decode-btn {
+  background: var(--accent);
+  color: #061118;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.decode-btn:hover:not(:disabled) {
+  background: #6bbbe3;
+}
+
+.decode-btn:disabled {
+  background: var(--accent-dim);
+  cursor: progress;
+}
+
+.err-text {
+  color: var(--danger);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.result {
+  margin-top: 32px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.tag-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+  align-items: baseline;
+}
+
+.tag-row p,
+.tag-row ul {
+  margin: 0;
+  flex: 1;
+}
+
+.tag-row ul {
+  padding-left: 18px;
+}
+
+.tag-row li {
+  margin-bottom: 6px;
+}
+
+.tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  height: fit-content;
+}
+
+.tag-cause {
+  background: rgba(226, 99, 90, 0.15);
+  color: var(--danger);
+}
+
+.tag-module {
+  background: rgba(77, 168, 218, 0.15);
+  color: var(--accent);
+}
+
+.tag-check {
+  background: rgba(232, 163, 61, 0.15);
+  color: var(--amber);
+}
+
+.copy-btn {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent-dim);
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.copy-btn:hover {
+  background: rgba(77, 168, 218, 0.1);
+}
+
+.footer {
+  margin-top: auto;
+  padding-top: 48px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .statusbar {
+    padding: 20px 0 28px;
+    margin-bottom: 28px;
+  }
+  .console,
+  .result {
+    padding: 16px;
+  }
+}
