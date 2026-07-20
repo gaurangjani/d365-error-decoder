@@ -215,6 +215,18 @@ a:focus-visible {
   color: var(--amber);
 }
 
+.tag-source {
+  background: rgba(139, 148, 163, 0.15);
+  color: var(--muted);
+}
+
+.verify-status {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  margin: -8px 0 20px;
+}
+
 .copy-btn {
   background: transparent;
   color: var(--accent);

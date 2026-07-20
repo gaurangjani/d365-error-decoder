@@ -1,3 +1,5 @@
+import { searchMicrosoftDocs } from '../../lib/msLearnMcp';
+
 export const runtime = 'nodejs';
 
 const DAILY_LIMIT = 10;
@@ -23,13 +25,61 @@ function checkRateLimit(ip) {
   return true;
 }
 
-const SYSTEM_PROMPT = `You are a senior Microsoft Dynamics 365 Finance & Operations (D365 F&O / AX) troubleshooting expert. Given a raw error message or stack trace, respond ONLY with valid JSON in exactly this shape, nothing else, no markdown fences, no commentary:
+const DRAFT_SYSTEM_PROMPT = `You are a senior Microsoft Dynamics 365 Finance & Operations (D365 F&O / AX) troubleshooting expert. Given a raw error message or stack trace, respond ONLY with valid JSON in exactly this shape, nothing else, no markdown fences, no commentary:
 {
   "cause": "1-2 sentence plain-English explanation of what's likely causing this",
   "module": "the likely D365 F&O table, form, or module involved (e.g. LedgerJournalTrans, AR module), or 'Unclear' if not determinable",
   "checks": ["short actionable check 1", "short actionable check 2", "short actionable check 3"]
 }
 Keep it concise, practical, and specific to D365 F&O / X++ patterns. If the pasted text is not a D365-related error, say so honestly in "cause" and set "module" to "N/A".`;
+
+const VERIFY_SYSTEM_PROMPT = `You are fact-checking a draft Microsoft Dynamics 365 Finance & Operations (D365 F&O / AX) troubleshooting answer against excerpts from official Microsoft Learn documentation.
+
+You'll receive the original error, the draft answer, and doc excerpts (each with a source URL). Correct anything in the draft that the excerpts contradict, and sharpen vague parts using details from the excerpts. If the excerpts aren't actually relevant to this error, leave the draft's reasoning as-is and don't force a connection.
+
+Respond ONLY with valid JSON in exactly this shape, nothing else, no markdown fences, no commentary:
+{
+  "cause": "1-2 sentence plain-English explanation of what's likely causing this",
+  "module": "the likely D365 F&O table, form, or module involved, or 'Unclear' if not determinable",
+  "checks": ["short actionable check 1", "short actionable check 2", "short actionable check 3"],
+  "sources": [{"title": "doc title", "url": "https://learn.microsoft.com/..."}]
+}
+Only include a source in "sources" if its excerpt was actually relevant enough to inform the answer. If none were relevant, use "sources": [].`;
+
+async function callOpenRouter({ apiKey, model, systemPrompt, userContent }) {
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent },
+      ],
+      temperature: 0.3,
+    }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    const err = new Error(`OpenRouter request failed (${response.status})`);
+    err.status = response.status;
+    err.detail = text.slice(0, 300);
+    throw err;
+  }
+
+  const data = await response.json();
+  const content = data?.choices?.[0]?.message?.content ?? '';
+  const cleaned = content.replace(/```json|```/g, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return { cause: content || 'No response received.', module: 'Unclear', checks: [] };
+  }
+}
 
 export async function POST(req) {
   try {
@@ -68,46 +118,52 @@ export async function POST(req) {
     // Check openrouter.ai/models (filter: Price = Free) for a current free
     // model id, or use any paid model id once you've added credits.
     const model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free';
+    const trimmedError = error.slice(0, 6000);
 
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+    let draft;
+    try {
+      draft = await callOpenRouter({
+        apiKey,
         model,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: error.slice(0, 6000) },
-        ],
-        temperature: 0.3,
-      }),
-    });
-
-    if (!response.ok) {
-      const text = await response.text();
+        systemPrompt: DRAFT_SYSTEM_PROMPT,
+        userContent: trimmedError,
+      });
+    } catch (err) {
       return Response.json(
         {
-          error: `Decoder is temporarily unavailable (${response.status}). If this persists, check the model id set in OPENROUTER_MODEL is still active on openrouter.ai/models.`,
-          detail: text.slice(0, 300),
+          error: `Decoder is temporarily unavailable (${err.status ?? 'network'}). If this persists, check the model id set in OPENROUTER_MODEL is still active on openrouter.ai/models.`,
+          detail: err.detail,
         },
         { status: 502 }
       );
     }
 
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content ?? '';
+    // Cross-check the draft against official Microsoft Learn docs via the
+    // public Microsoft Learn MCP server before returning it. Best-effort:
+    // any failure here just means we ship the unverified draft.
+    const docQuery = `Dynamics 365 Finance and Operations ${trimmedError.slice(0, 300)}`;
+    const docs = await searchMicrosoftDocs(docQuery);
 
-    let parsed;
-    try {
-      const cleaned = content.replace(/```json|```/g, '').trim();
-      parsed = JSON.parse(cleaned);
-    } catch {
-      parsed = { cause: content || 'No response received.', module: 'Unclear', checks: [] };
+    if (!docs) {
+      return Response.json({ ...draft, verified: false, sources: [] });
     }
 
-    return Response.json(parsed);
+    try {
+      const verified = await callOpenRouter({
+        apiKey,
+        model,
+        systemPrompt: VERIFY_SYSTEM_PROMPT,
+        userContent: JSON.stringify({
+          originalError: trimmedError,
+          draftAnswer: draft,
+          microsoftDocsExcerpts: docs.slice(0, 6000),
+        }),
+      });
+      return Response.json({ ...verified, verified: true });
+    } catch {
+      // Verification pass failed (bad response, parse error, etc.) — ship the draft.
+      return Response.json({ ...draft, verified: false, sources: [] });
+    }
   } catch (err) {
     return Response.json({ error: 'Something went wrong decoding that error. Try again.' }, { status: 500 });
   }

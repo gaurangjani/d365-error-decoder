@@ -101,6 +101,25 @@ export default function Home() {
               </ul>
             </div>
           )}
+          <p className="verify-status">
+            {result.verified
+              ? '✓ Cross-checked against Microsoft Learn docs'
+              : '— Not cross-checked against Microsoft Learn docs (unavailable this run)'}
+          </p>
+          {result.sources && result.sources.length > 0 && (
+            <div className="tag-row">
+              <span className="tag tag-source">SOURCE</span>
+              <ul>
+                {result.sources.map((s, i) => (
+                  <li key={i}>
+                    <a href={s.url} target="_blank" rel="noreferrer">
+                      {s.title || s.url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <button className="copy-btn" onClick={copyForTicket}>
             {copied ? 'Copied' : 'Copy for ticket'}
           </button>
